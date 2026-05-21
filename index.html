@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>askima</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;700&display=swap" rel="stylesheet">
+    
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Montserrat', sans-serif;
+            user-select: none;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #030106;
+            color: #ffffff;
+        }
+
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 40px;
+            pointer-events: none;
+        }
+
+        .content-box {
+            max-width: 800px;
+            text-align: center;
+            pointer-events: auto;
+            transition: opacity 1.2s cubic-bezier(0.16, 1, 0.3, 1), transform 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .soru-metni {
+            font-size: 2.4rem;
+            font-weight: 300;
+            letter-spacing: -0.5px;
+            line-height: 1.4;
+            margin-bottom: 60px;
+            color: rgba(255, 255, 255, 0.95);
+        }
+
+        .buton-grubu {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 24px;
+            justify-content: center;
+        }
+
+        .modern-btn {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            padding: 18px 40px;
+            color: #ffffff;
+            font-size: 1.05rem;
+            font-weight: 400;
+            letter-spacing: -0.2px;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+        }
+
+        .modern-btn:hover {
+            background: rgba(255, 255, 255, 0.95);
+            color: #030106;
+            border-color: rgba(255, 255, 255, 0.95);
+            transform: scale(1.04);
+            box-shadow: 0 20px 40px rgba(255, 255, 255, 0.15);
+        }
+
+        .final-container {
+            position: absolute;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .final-yazi {
+            font-size: 4.5rem;
+            font-weight: 700;
+            letter-spacing: 20px;
+            text-align: center;
+            opacity: 0;
+            transform: scale(0.98);
+            transition: opacity 5s cubic-bezier(0.16, 1, 0.3, 1), transform 5s cubic-bezier(0.16, 1, 0.3, 1);
+            color: rgba(255, 255, 255, 0.28); 
+            z-index: 3;
+            background: none;
+        }
+
+        .final-yazi.aktif {
+            opacity: 1;
+            transform: scale(1);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <div class="ui-layer">
+        <div class="content-box" id="soru-kutusu">
+            <h2 class="soru-metni" id="soru-baslik">Yükleniyor...</h2>
+            <div class="buton-grubu" id="secenekler-alani"></div>
+        </div>
+    </div>
+    
+    <div class="final-container">
+        <h1 class="final-yazi" id="final-metni">SENİ SEVİYORUM</h1>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <script>
+        const sorular = [
+            { soru: "ilk oturduğumuz yeri hatırlıyor musun? 😊", siklar: ["lunas", "ılıca", "göksun", "hatırlayamadım "] },
+            { soru: "benim seninle ilgili en sevdiğim şey hangisi? 👀", siklar: ["gülüşün", "sakaların", "amin", "hepsi "] },
+            { soru: "herkesten sakladığım gizli sırrım ne? 🍕✨", siklar: ["mantı sevmem ", "vampir olmam "] },
+            { soru: "iliskimiz bir hayvan olsa ne olurdu? 🧸", siklar: ["kuğu", "deniz anası ", "baykuş", "panter"] },
+            { soru: "önümüzdeki 50 yıl boyunca bu testleri çözmeye hazır mıyız? 💍", siklar: ["evet askim 😍", "daha uzun süre de olur ✨"] }
+        ];
+
+        let aktifIndex = 0;
+        let anketBitti = false;
+        let animasyonZamani = 0;
+        let gecisIlerleme = 0;
+
+        const soruKutusu = document.getElementById('soru-kutusu');
+        const soruBaslik = document.getElementById('soru-baslik');
+        const seceneklerAlani = document.getElementById('secenekler-alani');
+        const finalMetni = document.getElementById('final-metni');
+
+        function soruGoster() {
+            if(aktifIndex >= sorular.length) {
+                anketBitti = true;
+                soruKutusu.style.opacity = '0';
+                soruKutusu.style.transform = 'scale(0.95)';
+                setTimeout(() => {
+                    soruKutusu.style.display = 'none';
+                    finalMetni.classList.add('aktif');
+                }, 1200);
+                return;
+            }
+
+            const mevcut = sorular[aktifIndex];
+            soruBaslik.innerText = mevcut.soru;
+            seceneklerAlani.innerHTML = '';
+
+            mevcut.siklar.forEach(sik => {
+                const btn = document.createElement('button');
+                btn.className = 'modern-btn';
+                btn.innerText = sik;
+                btn.onclick = () => {
+                    soruKutusu.style.opacity = '0';
+                    setTimeout(() => {
+                        aktifIndex++;
+                        soruGoster();
+                        if(!anketBitti) {
+                            soruKutusu.style.opacity = '1';
+                        }
+                    }, 400);
+                };
+                seceneklerAlani.appendChild(btn);
+            });
+        }
+
+        // --- Three.js Görüntü Motoru ---
+        const container = document.getElementById('canvas-container');
+        const sahne = new THREE.Scene();
+        const kamera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        kamera.position.z = 26;
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        container.appendChild(renderer.domElement);
+
+        // 🌟 ALTIN ORAN: 9.000 OPTİMİZE NOKTA 🌟
+        const parcacikSayisi = 9000; 
+        const geometri = new THREE.BufferGeometry();
+        
+        const h_pos = new Float32Array(parcacikSayisi * 3); 
+        const b_pos = new Float32Array(parcacikSayisi * 3); 
+        const cur_pos = new Float32Array(parcacikSayisi * 3); 
+        const h_vel = new Float32Array(parcacikSayisi * 3); 
+        const renkler = new Float32Array(parcacikSayisi * 3);
+        const spiralAçilari = new Float32Array(parcacikSayisi);
+
+        const neonPembe = new THREE.Color('#ff1a75');
+        const softAltin = new THREE.Color('#ffb3d1');
+
+        for (let i = 0; i < parcacikSayisi; i++) {
+            const i3 = i * 3;
+
+            // Nebula Bulutu
+            const u = Math.random() * Math.PI * 2;
+            const v = Math.random() * Math.PI;
+            const r = 8 + Math.random() * 4.5;
+            b_pos[i3] = r * Math.sin(v) * Math.cos(u);
+            b_pos[i3+1] = r * Math.sin(v) * Math.sin(u) - 1;
+            b_pos[i3+2] = r * Math.cos(v);
+            
+            spiralAçilari[i] = Math.random() * Math.PI * 2;
+
+            // Geliştirilmiş Dolgun 3D Kalp Formülü
+            const t = Math.random() * Math.PI * 2;
+            let kx = 16 * Math.pow(Math.sin(t), 3);
+            let ky = 13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t);
+            
+            // Derinlik vurgusunu (Z ekseni) biraz daha artırarak tam bir 3D heykel yaptık
+            let derinlikGenisligi = 8.0 * (1.0 - Math.abs(Math.sin(t / 2)));
+            let kz = (Math.random() - 0.5) * derinlikGenisligi;
+
+            const icerikFaktoru = Math.pow(Math.random(), 0.5); 
+            h_pos[i3] = kx * 0.54 * icerikFaktoru;
+            h_pos[i3+1] = ky * 0.54 * icerikFaktoru;
+            h_pos[i3+2] = kz * 0.54 * icerikFaktoru;
+
+            cur_pos[i3] = b_pos[i3];
+            cur_pos[i3+1] = b_pos[i3+1];
+            cur_pos[i3+2] = b_pos[i3+2];
+
+            const renkGecis = neonPembe.clone().lerp(softAltin, icerikFaktoru);
+            renkler[i3] = renkGecis.r;
+            renkler[i3+1] = renkGecis.g;
+            renkler[i3+2] = renkGecis.b;
+        }
+
+        geometri.setAttribute('position', new THREE.BufferAttribute(cur_pos, 3));
+        geometri.setAttribute('color', new THREE.BufferAttribute(renkler, 3));
+
+        // ✨ BOYUT AYARI: Noktaları 0.08 boyutuna getirerek pürüzsüzleştirdik ✨
+        const malzeme = new THREE.PointsMaterial({
+            size: 0.08, 
+            vertexColors: true,
+            transparent: true,
+            opacity: 0.85,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+        });
+
+        const noktaBulutu = new THREE.Points(geometri, malzeme);
+        sahne.add(noktaBulutu);
+
+        // Sinematik Ağır Çekim Yay Ayarları
+        const stiffness = 0.0035; 
+        const damping = 0.95;   
+
+        function renderSahne() {
+            requestAnimationFrame(renderSahne);
+            animasyonZamani += 0.01;
+
+            const posAttr = geometri.attributes.position;
+
+            if (!anketBitti) {
+                noktaBulutu.rotation.y = animasyonZamani * 0.08;
+                noktaBulutu.rotation.x = Math.sin(animasyonZamani * 0.15) * 0.05;
+                noktaBulutu.position.x += (5.5 - noktaBulutu.position.x) * 0.03; 
+            } else {
+                noktaBulutu.position.x += (0 - noktaBulutu.position.x) * 0.02;
+                
+                if(gecisIlerleme < 1) gecisIlerleme += 0.0012; // Geçişi bir tık daha asilleştirdik
+                
+                noktaBulutu.rotation.y = animasyonZamani * 0.12;
+                noktaBulutu.rotation.x += (0 - noktaBulutu.rotation.x) * 0.02;
+                
+                const nabiz = 1.0 + Math.sin(animasyonZamani * 2.0) * 0.015;
+                noktaBulutu.scale.set(nabiz, nabiz, nabiz);
+            }
+
+            for (let i = 0; i < parcacikSayisi; i++) {
+                const i3 = i * 3;
+                let tx, ty, tz;
+
+                if (!anketBitti) {
+                    tx = b_pos[i3] + Math.sin(animasyonZamani * 1.2 + i) * 0.02;
+                    ty = b_pos[i3+1] + Math.cos(animasyonZamani * 1.2 + i) * 0.02;
+                    tz = b_pos[i3+2];
+                } else {
+                    const aci = spiralAçilari[i] + (gecisIlerleme * Math.PI * 2.5);
+                    const yaricapKatsayisi = (1 - gecisIlerleme); 
+                    
+                    tx = THREE.MathUtils.lerp(b_pos[i3] + Math.sin(aci) * 3 * yaricapKatsayisi, h_pos[i3], gecisIlerleme);
+                    ty = THREE.MathUtils.lerp(b_pos[i3+1] + Math.cos(aci) * 3 * yaricapKatsayisi, h_pos[i3+1], gecisIlerleme);
+                    tz = THREE.MathUtils.lerp(b_pos[i3+2], h_pos[i3+2], gecisIlerleme);
+                }
+
+                let ax = (tx - posAttr.array[i3]) * stiffness;
+                h_vel[i3] = (h_vel[i3] + ax) * damping;
+                posAttr.array[i3] += h_vel[i3];
+
+                let ay = (ty - posAttr.array[i3+1]) * stiffness;
+                h_vel[i3+1] = (h_vel[i3+1] + ay) * damping;
+                posAttr.array[i3+1] += h_vel[i3+1];
+
+                let az = (tz - posAttr.array[i3+2]) * stiffness;
+                h_vel[i3+2] = (h_vel[i3+2] + az) * damping;
+                posAttr.array[i3+2] += h_vel[i3+2];
+            }
+
+            posAttr.needsUpdate = true;
+            renderer.render(sahne, kamera);
+        }
+
+        window.addEventListener('resize', () => {
+            kamera.aspect = window.innerWidth / window.innerHeight;
+            kamera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        soruGoster();
+        renderSahne();
+    </script>
+</body>
+</html>
